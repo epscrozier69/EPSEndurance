@@ -33,6 +33,7 @@ nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{flex:0 0 auto;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;padding:10px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:42px}
 nav.tabs button.on{background:var(--bg);color:var(--pri-d)}
 nav.tabs .tabgap{flex:1 0 28px}
+.brand .build{display:block;font-size:11px;font-weight:600;opacity:.75;letter-spacing:0;margin-top:1px}
 @media (max-width:520px){.h-long{display:none}header.top{padding:8px 10px 0;padding-top:max(8px,env(safe-area-inset-top))}nav.tabs{margin-top:8px}nav.tabs button{padding:8px 12px;min-height:38px}.sync{max-width:46vw;overflow:hidden;text-overflow:ellipsis}}
 nav.tabs button .n{font-size:11px;opacity:.75;margin-left:6px;font-weight:600}
 main{max-width:1200px;margin:0 auto;padding:16px 16px 70px}
@@ -422,7 +423,7 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 <body>
 <header class="top">
   <div class="brand">
-    <h1><span class="logo">🏃</span><span><span class="h-long">EPS Joliot Curie - </span>Endurance</span></h1>
+    <h1><span class="logo">🏃</span><span><span class="h-long">EPS Joliot Curie - </span>Endurance<small class="build" id="appBuild"></small></span></h1>
     <button class="sync" id="sync" data-act="syncNow" title="Synchroniser">💾 Local</button>
   </div>
   <nav class="tabs" id="tabs"></nav>
@@ -523,6 +524,7 @@ const DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1Z0TAaNaws4UEdbYMp
 const LEVELS = [6, 3];
 const DEFAULT_TABS = LEVELS.flatMap(n => [1, 2, 3, 4].map(i => n + 'ème' + i));
 // URL du script Google (Apps Script) : la renseigner ici évite de la saisir sur chaque appareil
+const APP_BUILD = "03/12/2026-3";   // date de la mise en ligne + numéro de la mise à jour du jour
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9-4SKbr4HdJYdF4JAqsrTOhUvAK_plWzvCruGjs3CdkxWAMmRNILiERsuQSYISIF2_g/exec';
 // Onglet contenant tous les élèves du collège (colonnes Nom, Prénom, Classe, Sexe)
 const MASTER_TAB = 'Liste des élèves du collège';
@@ -3512,6 +3514,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 }
 
 /* Démarrage : affichage de la version locale puis récupération de la version la plus récente */
+$('#appBuild').textContent = APP_BUILD;
 render();
 if (cfg.scriptUrl) { pullRemote(); ACT.loadTabs(null, true); } else setSync('local');
 </script>
