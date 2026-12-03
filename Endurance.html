@@ -32,6 +32,7 @@ nav.tabs{display:flex;gap:6px;overflow-x:auto;max-width:1200px;margin:12px auto 
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{flex:0 0 auto;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;padding:10px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:42px}
 nav.tabs button.on{background:var(--bg);color:var(--pri-d)}
+nav.tabs .tabgap{flex:1 0 28px}
 @media (max-width:520px){.h-long{display:none}header.top{padding:8px 10px 0;padding-top:max(8px,env(safe-area-inset-top))}nav.tabs{margin-top:8px}nav.tabs button{padding:8px 12px;min-height:38px}.sync{max-width:46vw;overflow:hidden;text-overflow:ellipsis}}
 nav.tabs button .n{font-size:11px;opacity:.75;margin-left:6px;font-weight:600}
 main{max-width:1200px;margin:0 auto;padding:16px 16px 70px}
@@ -431,7 +432,7 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 <div id="toast"></div>
 <noscript><p style="padding:20px">JavaScript doit être activé pour utiliser l'application.</p></noscript>
 
-<!-- Code Google Apps Script à installer dans le Google Sheet (affiché dans l'onglet Général) -->
+<!-- Code Google Apps Script à installer dans le Google Sheet (affiché dans l'onglet Paramètres) -->
 <script type="text/plain" id="gs-code">// ===== EPS Joliot Curie - Endurance : script de synchronisation =====
 // À coller dans : Google Sheet des élèves > Extensions > Apps Script
 const SAVE_SHEET = '_sauvegarde_app';
@@ -623,9 +624,10 @@ function toast(msg, ms = 2800) {
 }
 /* ---------- Application installable (PWA) : tablette, téléphone, ordinateur ---------- */
 const pwa = { evt: null, persisted: false };
+const APP_TAB = '__param';   // onglet « 🔧 Paramètres », à droite des classes (synchro, liens, sauvegardes, application)
 const isStandalone = () => ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay'].some(m => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwa.evt = e; if (ui.tab === 'general') render(); });
-window.addEventListener('appinstalled', () => { pwa.evt = null; toast('✅ Application installée sur cet appareil', 4000); if (ui.tab === 'general') render(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwa.evt = e; if (ui.tab === APP_TAB) render(); });
+window.addEventListener('appinstalled', () => { pwa.evt = null; toast('✅ Application installée sur cet appareil', 4000); if (ui.tab === APP_TAB) render(); });
 /* demande au navigateur de ne pas effacer les données de l'appli s'il manque de place */
 if (navigator.storage && navigator.storage.persisted) {
   navigator.storage.persisted().then(p => p || (navigator.storage.persist ? navigator.storage.persist() : false))
@@ -1234,13 +1236,14 @@ function sortTable(key, heads, rows, def = { col: 0, dir: 1 }, split = false) {
    Rendu
    ===================================================================== */
 function render() {
-  if (ui.tab !== 'general' && !state.classes[ui.tab]) ui.tab = 'general';
+  if (ui.tab !== 'general' && ui.tab !== APP_TAB && !state.classes[ui.tab]) ui.tab = 'general';
   $('#tabs').innerHTML = `<button class="${ui.tab === 'general' ? 'on' : ''}" data-act="tab" data-id="general">⚙️ Général</button>` +
-    state.classOrder.filter(c => state.classes[c]).map(c => `<button class="${ui.tab === c ? 'on' : ''}" data-act="tab" data-id="${esc(c)}">${esc(c)}<span class="n">${state.classes[c].students.length}</span></button>`).join('');
+    state.classOrder.filter(c => state.classes[c]).map(c => `<button class="${ui.tab === c ? 'on' : ''}" data-act="tab" data-id="${esc(c)}">${esc(c)}<span class="n">${state.classes[c].students.length}</span></button>`).join('') +
+    `<span class="tabgap"></span><button class="${ui.tab === APP_TAB ? 'on' : ''}" data-act="tab" data-id="${APP_TAB}">🔧 Paramètres</button>`;
   // On garde la position de défilement de la page et de chaque tableau (pas de saut après une modification)
   const vk = ui.tab + '|' + (state.classes[ui.tab] ? clsUI(ui.tab).sid : ''), same = render.view === vk; render.view = vk;
   const tws = same ? [...document.querySelectorAll('#app .tw')].map(x => [x.scrollLeft, x.scrollTop]) : [], wx = window.scrollX, wy = window.scrollY;
-  $('#app').innerHTML = ui.tab === 'general' ? viewGeneral() : viewClass(state.classes[ui.tab]);
+  $('#app').innerHTML = ui.tab === 'general' ? viewGeneral() : ui.tab === APP_TAB ? viewSettings() : viewClass(state.classes[ui.tab]);
   document.querySelectorAll('#app .tw').forEach((x, i) => { if (tws[i]) { x.scrollLeft = tws[i][0]; x.scrollTop = tws[i][1]; } });
   applyStepTabs(vk);
   window.scrollTo(wx, wy);
@@ -1278,11 +1281,10 @@ function applyStepTabs(vk) {
 /* ---------- Onglet Général ---------- */
 function viewGeneral() {
   const tabs = ui.avail || cfg.tabs;
-  const code = $('#gs-code').textContent;
   return `
   <section class="card">
     <h2>📥 Classes à importer</h2>
-    ${cfg.scriptUrl ? '' : '<p class="hint">⚠ Installez le script Google (section « Synchronisation » plus bas) pour que les classes du fichier s\'affichent et s\'importent automatiquement.</p>'}
+    ${cfg.scriptUrl ? '' : '<p class="hint">⚠ Installez le script Google (onglet « 🔧 Paramètres », à droite) pour que les classes du fichier s\'affichent et s\'importent automatiquement.</p>'}
     ${ui.avail ? '' : `<p class="hint">${cfg.scriptUrl ? '⟳ Chargement des classes…' : ''}</p>`}
     ${[...new Set(tabs.map(n => parseInt(n) || 0))].map(lv => `
       <label class="lbl">${lv ? lv + 'ème' : 'Autres'}</label>
@@ -1292,21 +1294,26 @@ function viewGeneral() {
       }).join('')}</div>`).join('')}
     <div class="row"><button class="btn pri" id="importBtn" data-act="importPicked" ${ui.busy ? 'disabled' : ''}>⬇ Importer la sélection (${ui.picked.size})</button></div>
     <p class="hint">Réimporter une classe ajoute les nouveaux élèves sans effacer les résultats.</p>
-  </section>
+  </section>`;
+}
 
+/* ---------- Onglet Paramètres (à droite) : synchronisation, Carnet de bord, sauvegardes, application ---------- */
+function viewSettings() {
+  const code = $('#gs-code').textContent;
+  return `
   ${SCRIPT_URL ? '' : `<section class="card">
-    <h2>☁️ Synchronisation Google Sheet (PC ⇄ iPad)</h2>
+    <h2>☁️ Synchronisation Google Sheet (ordinateur ⇄ tablette)</h2>
     <label class="lbl">URL du script (application Web, se termine par /exec)</label>
     <div class="row"><input class="grow" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg.scriptUrl)}" data-chg="scriptUrl">
       <button class="btn" data-act="testScript">Tester</button><button class="btn pri" data-act="syncNow">Synchroniser</button></div>
-    <p class="hint">À renseigner une fois sur chaque appareil (PC et iPad). Les résultats sont alors écrits dans les onglets « Résultats VMA », « Résultats Fractionné » et « Synthèse classes » du Google Sheet. Gardez cette URL privée.</p>
+    <p class="hint">À renseigner une fois sur chaque appareil (ordinateur et tablette). Les résultats sont alors écrits dans les onglets « Résultats VMA », « Résultats Fractionné » et « Synthèse classes » du Google Sheet. Gardez cette URL privée.</p>
     <details><summary>Comment installer le script (5 minutes)</summary>
       <ol class="steps">
         <li>Ouvrez le Google Sheet des élèves → menu <b>Extensions › Apps Script</b>.</li>
         <li>Effacez le contenu, collez le code ci-dessous, puis <b>Enregistrer</b>.</li>
         <li><b>Déployer › Nouveau déploiement</b> → type <b>Application Web</b> ; Exécuter en tant que : <b>Moi</b> ; Qui a accès : <b>Tout le monde</b>.</li>
         <li>Autorisez l'accès (Paramètres avancés › Accéder au projet).</li>
-        <li>Copiez l'URL de l'application Web et collez-la ci-dessus, sur le PC et sur l'iPad.</li>
+        <li>Copiez l'URL de l'application Web et collez-la ci-dessus, sur l'ordinateur et sur la tablette.</li>
       </ol>
       <div class="row"><button class="btn" data-act="copyCode">📋 Copier le code</button></div>
       <pre class="code">${esc(code)}</pre>
@@ -2632,7 +2639,7 @@ async function cdbData() {
       else err = 'données de Carnet de bord introuvables';
     } catch (e) { err = 'connexion à Carnet de bord impossible'; }
     finally { clearTimeout(to); }
-  } else if (!local) err = 'renseignez l\'URL et la clé de Carnet de bord dans l\'onglet Général';
+  } else if (!local) err = 'renseignez l\'URL et la clé de Carnet de bord dans l\'onglet Paramètres';
   const data = local && remote ? ((local.updatedAt || 0) > (remote.updatedAt || 0) ? local : remote) : remote || local;
   if (!data) throw new Error(err);
   return { data, err };
@@ -2718,7 +2725,7 @@ const ACT = {
     toast('⟳ Lecture de Carnet de bord…', 20000);
     try {
       const d = await cdbData();
-      if (ui.tab === 'general' && !d.err) render();
+      if (ui.tab === APP_TAB && !d.err) render();
       const n = Object.keys(state.classes).filter(c => Object.values(d.data.tabs).some(x => x.kind === 'classe' && nameKey(x.name) === nameKey(c)));
       toast((d.err ? '⚠ ' + d.err + ' (copie de l\'appareil utilisée)' : '✅ Carnet de bord relié') + ' · classes communes : ' + (n.join(', ') || 'aucune'), 5000);
     } catch (e) { toast('⚠ ' + e.message, 5000); }
@@ -2731,7 +2738,7 @@ const ACT = {
     render();
   },
   syncNow() {
-    if (!cfg.scriptUrl) { toast('Renseignez d\'abord l\'URL du script dans l\'onglet Général'); ui.tab = 'general'; render(); return; }
+    if (!cfg.scriptUrl) { toast('Renseignez d\'abord l\'URL du script dans l\'onglet Paramètres'); ui.tab = APP_TAB; render(); return; }
     pullRemote();
   },
   /* --- Général --- */
@@ -2929,7 +2936,7 @@ const ACT = {
       Snd.schedule('whistle', t, h); Snd.schedule('palier', t + 0.7, h);
       setTimeout(() => speak(`Palier 1, ${PALIERS[0]} kilomètres heure`), 1400);
     }
-    toast(`🔊 Test du son (${Snd.mode === 'html' ? 'mode iPad' : 'mode ordinateur'}) — montez le volume si besoin`);
+    toast('🔊 Test du son — montez le volume si besoin');
   },
   /* --- VMA --- */
   setTrack(el) { curSession().track = +el.dataset.v; commit(); },
