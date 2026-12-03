@@ -32,6 +32,7 @@ nav.tabs{display:flex;gap:6px;overflow-x:auto;max-width:1200px;margin:12px auto 
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{flex:0 0 auto;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;padding:10px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:42px}
 nav.tabs button.on{background:var(--bg);color:var(--pri-d)}
+@media (max-width:520px){.h-long{display:none}header.top{padding:8px 10px 0;padding-top:max(8px,env(safe-area-inset-top))}nav.tabs{margin-top:8px}nav.tabs button{padding:8px 12px;min-height:38px}.sync{max-width:46vw;overflow:hidden;text-overflow:ellipsis}}
 nav.tabs button .n{font-size:11px;opacity:.75;margin-left:6px;font-weight:600}
 main{max-width:1200px;margin:0 auto;padding:16px 16px 70px}
 .card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:16px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,24,40,.05),0 6px 18px rgba(16,24,40,.04)}
@@ -420,7 +421,7 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 <body>
 <header class="top">
   <div class="brand">
-    <h1><span class="logo">🏃</span>EPS Joliot Curie - Endurance</h1>
+    <h1><span class="logo">🏃</span><span><span class="h-long">EPS Joliot Curie - </span>Endurance</span></h1>
     <button class="sync" id="sync" data-act="syncNow" title="Synchroniser">💾 Local</button>
   </div>
   <nav class="tabs" id="tabs"></nav>
@@ -619,6 +620,34 @@ let toastTimer;
 function toast(msg, ms = 2800) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+/* ---------- Application installable (PWA) : tablette, téléphone, ordinateur ---------- */
+const pwa = { evt: null, persisted: false };
+const isStandalone = () => ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay'].some(m => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwa.evt = e; if (ui.tab === 'general') render(); });
+window.addEventListener('appinstalled', () => { pwa.evt = null; toast('✅ Application installée sur cet appareil', 4000); if (ui.tab === 'general') render(); });
+/* demande au navigateur de ne pas effacer les données de l'appli s'il manque de place */
+if (navigator.storage && navigator.storage.persisted) {
+  navigator.storage.persisted().then(p => p || (navigator.storage.persist ? navigator.storage.persist() : false))
+    .then(p => { pwa.persisted = !!p; }).catch(() => {});
+}
+function viewInstall() {
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua), samsung = /SamsungBrowser/i.test(ua);
+  let body;
+  if (isStandalone()) body = '<p class="hint">✅ L\'application est installée : elle est ouverte depuis son icône, comme une application.</p>';
+  else if (pwa.evt) body = '<div class="row"><button class="btn pri" data-act="install">📲 Installer l\'application sur cet appareil</button></div>' +
+    '<p class="hint">Elle s\'ouvrira ensuite depuis son icône, en plein écran, même sans réseau.</p>';
+  else if (!/^https?:$/.test(location.protocol)) body = '<p class="hint">⚠ Pour installer l\'application, ouvrez-la depuis son adresse internet (GitHub Pages), pas depuis un fichier.</p>';
+  else body = '<p class="hint">' + (ios ? 'iPad / iPhone (Safari) : bouton <b>Partager</b> ⬆ › <b>Sur l\'écran d\'accueil</b>.'
+    : android ? (samsung ? 'Samsung Internet : menu <b>≡</b> › <b>Ajouter page à</b> › <b>Écran d\'accueil</b>.' : 'Chrome : menu <b>⋮</b> › <b>Installer l\'application</b> (ou <b>Ajouter à l\'écran d\'accueil</b>).')
+    : 'Ordinateur (Chrome ou Edge) : icône <b>Installer</b> à droite de la barre d\'adresse, ou menu <b>⋮</b> / <b>…</b> › <b>Installer</b>.') + '</p>';
+  return `<section class="card">
+    <h2>📲 Application</h2>
+    ${body}
+    <p class="hint">${pwa.persisted ? '🔒 Les données restent sur cet appareil : le navigateur ne les effacera pas pour gagner de la place.' : 'Les données sont gardées sur cet appareil. Téléchargez une sauvegarde (.json) de temps en temps.'}</p>
+  </section>`;
 }
 function download(name, blob) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -1304,7 +1333,8 @@ function viewGeneral() {
       <label class="btn">⬆ Restaurer une sauvegarde<input type="file" accept=".json,application/json" data-chg="restore" hidden></label>
     </div>
     <p class="hint">Dernière modification : ${state.updatedAt ? new Date(state.updatedAt).toLocaleString('fr-FR') : '—'}</p>
-  </section>`;
+  </section>
+  ${viewInstall()}`;
 }
 
 /* ---------- Onglet Classe ---------- */
@@ -2676,6 +2706,12 @@ async function cdbSync(manual) {
 const cdbAuto = () => { const s = curSession(); if (s && s.date === todayISO()) cdbSync(false); };
 
 const ACT = {
+  async install() {
+    const e = pwa.evt; if (!e) return;
+    pwa.evt = null;
+    try { e.prompt(); const r = await e.userChoice; if (r && r.outcome !== 'accepted') pwa.evt = null; } catch (x) {}
+    render();
+  },
   cdbSync() { cdbSync(true); },
   cdbOff() { if (!confirm('Retirer le lien avec Carnet de bord sur cet appareil ?')) return; try { localStorage.removeItem(LS_CDB); } catch (e) {} render(); },
   async cdbTest() {
@@ -3458,7 +3494,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
     /* garde une copie de la page ouverte, quel que soit son nom, puis prévient une fois que c'est prêt */
-    navigator.serviceWorker.ready.then(() => caches.open('eps-endurance-v2'))
+    navigator.serviceWorker.ready.then(() => caches.open('eps-endurance-v3'))
       .then(c => c.add(location.pathname).then(() => c.match(location.pathname)))
       .then(r => {
         if (!r) return;

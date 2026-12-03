@@ -2,8 +2,8 @@
    Pages de l'appli : réseau d'abord (pour recevoir les mises à jour), copie locale si pas de réseau.
    Bibliothèque Excel : copie locale d'abord.
    Google (synchronisation, import) : jamais mis en cache. */
-const CACHE = 'eps-endurance-v2';
-const CORE = ['Endurance.html', 'manifest.json', 'icon.png'];
+const CACHE = 'eps-endurance-v3';
+const CORE = ['Endurance.html', 'index.html', 'manifest.json', 'icon.png', 'icon-192.png', 'icon-maskable-192.png', 'icon-maskable-512.png'];
 const LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
 
 self.addEventListener('install', e => {

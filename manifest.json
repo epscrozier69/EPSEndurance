@@ -1,13 +1,22 @@
 {
+  "id": "./Endurance.html",
   "name": "EPS Joliot Curie - Endurance",
   "short_name": "Endurance",
+  "description": "Suivi des séances d'endurance en EPS : VMA, fractionné, courses, biathlon, chronos et notes.",
   "lang": "fr",
-  "start_url": "Endurance.html",
+  "dir": "ltr",
+  "start_url": "./Endurance.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#f3f5fb",
   "theme_color": "#4338ca",
+  "categories": ["education", "sports"],
   "icons": [
-    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
