@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
 <title>EPS Joliot Curie - Endurance</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="xlsx.full.min.js" defer></script>
 <style>
 :root{
   --bg:#f3f5fb; --card:#ffffff; --ink:#1d2433; --muted:#667085; --line:#e4e7ef;
@@ -524,7 +524,7 @@ const DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1Z0TAaNaws4UEdbYMp
 const LEVELS = [6, 3];
 const DEFAULT_TABS = LEVELS.flatMap(n => [1, 2, 3, 4].map(i => n + 'ème' + i));
 // URL du script Google (Apps Script) : la renseigner ici évite de la saisir sur chaque appareil
-const APP_BUILD = "03/12/2026-3";   // date de la mise en ligne + numéro de la mise à jour du jour
+const APP_BUILD = "07/12/2026-1";   // date de la mise en ligne + numéro de la mise à jour du jour
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9-4SKbr4HdJYdF4JAqsrTOhUvAK_plWzvCruGjs3CdkxWAMmRNILiERsuQSYISIF2_g/exec';
 // Onglet contenant tous les élèves du collège (colonnes Nom, Prénom, Classe, Sexe)
 const MASTER_TAB = 'Liste des élèves du collège';
@@ -625,7 +625,7 @@ function toast(msg, ms = 2800) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 /* ---------- Application installable (PWA) : tablette, téléphone, ordinateur ---------- */
-const pwa = { evt: null, persisted: false };
+const pwa = { evt: null, persisted: false, offline: false };
 const APP_TAB = '__param';   // onglet « 🔧 Paramètres », à droite des classes (synchro, liens, sauvegardes, application)
 const isStandalone = () => ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay'].some(m => matchMedia('(display-mode: ' + m + ')').matches) || navigator.standalone === true;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwa.evt = e; if (ui.tab === APP_TAB) render(); });
@@ -650,6 +650,9 @@ function viewInstall() {
   return `<section class="card">
     <h2>📲 Application</h2>
     ${body}
+    <p class="hint">${pwa.offline ? '✈ Mode hors ligne prêt : l\'application s\'ouvre sur cet appareil même sans réseau.'
+      : /^https?:$/.test(location.protocol) ? '⏳ Mode hors ligne en préparation : gardez le réseau quelques secondes, puis revenez sur cet onglet.'
+      : '⚠ Mode hors ligne indisponible : ouvrez l\'application depuis son adresse internet (GitHub Pages).'}</p>
     <p class="hint">${pwa.persisted ? '🔒 Les données restent sur cet appareil : le navigateur ne les effacera pas pour gagner de la place.' : 'Les données sont gardées sur cet appareil. Téléchargez une sauvegarde (.json) de temps en temps.'}</p>
   </section>`;
 }
@@ -696,7 +699,7 @@ function setSync(st, msg) {
 function schedulePush() {
   setSync('pending');
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(pushRemote, 1500);
+  pushTimer = setTimeout(() => { pushTimer = null; pushRemote(); }, 1500);
 }
 async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-store' });
@@ -3500,16 +3503,23 @@ window.addEventListener('online', () => { if (cfg.scriptUrl) { if (live) schedul
 window.addEventListener('offline', () => { if (cfg.scriptUrl) setSync('err', 'Pas de connexion'); });
 /* Mode hors ligne : copie de l'appli conservée sur l'appareil (sw.js) */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-    /* garde une copie de la page ouverte, quel que soit son nom, puis prévient une fois que c'est prêt */
-    navigator.serviceWorker.ready.then(() => caches.open('eps-endurance-v3'))
-      .then(c => c.add(location.pathname).then(() => c.match(location.pathname)))
-      .then(r => {
-        if (!r) return;
-        let done = false; try { done = localStorage.getItem('eps_offline_ok') === '2'; } catch (e) {}
-        if (!done) { toast('✈ Mode hors ligne prêt sur cet appareil', 4000); try { localStorage.setItem('eps_offline_ok', '2'); } catch (e) {} }
-      }).catch(() => {});
+  const hadSW = !!navigator.serviceWorker.controller; let reloading = false;
+  const offlineReady = () => caches.match('Endurance.html').then(r => {
+    if (!r) return;
+    const first = !pwa.offline; pwa.offline = true;
+    if (first && ui.tab === APP_TAB) render();
+    let done = false; try { done = localStorage.getItem('eps_offline_ok') === '3'; } catch (e) {}
+    if (!done) { toast('✈ Mode hors ligne prêt sur cet appareil', 4000); try { localStorage.setItem('eps_offline_ok', '3'); } catch (e) {} }
+  }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.ready.then(offlineReady);
+  /* nouvelle version installée : on recharge pour l'afficher (sauf pendant une course) */
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    offlineReady();
+    if (!hadSW || reloading) return;
+    if (live && live.tl) { toast('🔄 Nouvelle version prête : elle s\'affichera à la prochaine ouverture', 5000); return; }
+    reloading = true;
+    (function go() { if (pushTimer || pushing || pendingPush) setTimeout(go, 2000); else location.reload(); })();  // attend la fin de l'envoi vers Google
   });
 }
 
